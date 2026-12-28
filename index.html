@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+    />
+    <title>ContextKit · Repository workspace</title>
+    <style>
+      /* STYLE */
+    </style>
+  </head>
+  <body>
+    <main>
+      <header>
+        <b
+          ><svg viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              d="M7 5L2 12L7 19M17 5L22 12L17 19M14 3L10 21"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              fill="none"
+            /></svg
+          >ContextKit</b
+        ><small>Repository workspace</small>
+      </header>
+      <h1>Pack your code.</h1>
+      <div class="row bar">
+        <div>
+          <button id="choose">Choose folder</button
+          ><input type="file" webkitdirectory multiple hidden id="files" />
+        </div>
+        <span id="root">Sample repository</span
+        ><label
+          >Token budget<input
+            id="limit"
+            min="1"
+            max="500000"
+            type="number"
+            value="16000"
+        /></label>
+      </div>
+      <div class="grid">
+        <section>
+          <div class="row">
+            <h2>Source files</h2>
+            <button id="all" class="soft">Select visible</button
+            ><button id="none" class="soft">Clear</button>
+          </div>
+          <input
+            aria-label="Filter paths"
+            type="search"
+            id="filter"
+            placeholder="Search paths…"
+          />
+          <div id="list" class="scroll"></div>
+          <label
+            >Extra exclusions · gitignore syntax<textarea
+              id="ignore"
+              class="mono"
+              placeholder="tests/&#10;*.lock"
+            ></textarea></label
+          ><small id="info"></small>
+        </section>
+        <section>
+          <div class="row">
+            <h2>Markdown bundle</h2>
+            <button id="save">Save .md</button>
+          </div>
+          <div class="big" id="count"></div>
+          <progress id="usage"></progress><small id="included"></small>
+          <textarea
+            readonly
+            id="preview"
+            class="mono"
+            aria-label="Bundle preview"
+          ></textarea>
+          <div class="row">
+            <small>o200k_base · Includes Markdown formatting</small
+            ><button class="soft" id="copy">Copy bundle</button>
+          </div>
+        </section>
+      </div>
+      <p class="hint">
+        Review before sharing. Common credential paths are skipped, but files
+        can contain secrets. Oversized files are skipped whole in path order.
+      </p>
+
+      <p id="notice" role="status"></p>
+      <footer>
+        Local processing · No uploads or analytics.
+        <a
+          href="https://github.com/cmadd21mm/contextkit"
+          target="_blank"
+          rel="noreferrer"
+          >Source on GitHub ↗</a
+        >
+      </footer>
+    </main>
+    <script type="module">
+      /* SCRIPT */
+    </script>
+  </body>
+</html>
