@@ -1,10 +1,16 @@
 # ContextKit
 
-Turn a source folder into a focused Markdown bundle with a hard token budget.
+**Pack a codebase for an AI review.** Select files, set a token limit and copy one Markdown bundle. Your source stays in the browser.
 
-[**Download ContextKit.html**](https://github.com/cmadd21mm/contextkit/releases/latest/download/ContextKit.html) · Open the file in a current desktop browser. No installation or sign-in required.
+[**Try ContextKit in your browser →**](https://cmadd21mm.github.io/contextkit/) · [All tools](https://cmadd21mm.github.io/)
 
-![ContextKit example](preview.png)
+[Download the standalone HTML](https://github.com/cmadd21mm/contextkit/releases/latest/download/ContextKit.html) for offline use.
+
+![ContextKit walkthrough with sample data](demo.gif)
+
+**Try this** — Set a 40-token budget on the sample. Watch which files fit, then exclude tests/ to make room for the source.
+
+[View a still screenshot](preview.png)
 
 ## Prepare a code review
 
@@ -33,6 +39,12 @@ npm run build
 ```
 
 Open `dist/ContextKit.html`. The root `index.html` is the build template. All runtime code and styles are included in the generated file.
+
+## Related tools
+
+[PromptCost](https://github.com/cmadd21mm/promptcost) · [ModelRace](https://github.com/cmadd21mm/modelrace)
+
+If ContextKit helped you, consider starring this repository so others can find it.
 
 ## Contributing
 
