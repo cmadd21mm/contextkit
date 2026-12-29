@@ -3,7 +3,7 @@ import { encode } from "gpt-tokenizer/encoding/o200k_base";
 export const tokens = (s) => encode(s, { disallowedSpecial: new Set() }).length;
 export function filterPath(path, root) {
   return (
-    !/(^|\/)(?:\.|node_modules\/|dist\/|build\/|vendor\/|coverage\/|target\/|__pycache__\/|credentials|secrets?|id_rsa|id_ed25519)|\.(?:p12|der|key|pfx|pem|env|sqlite|db|zip|png|jpe?g|gif|webp|woff2?|pdf|mp4|lock|map)$|package-lock\.json$|[\r\n]/i.test(
+    !/(^|\/)(?:\.|node_modules\/|dist\/|build\/|vendor\/|coverage\/|target\/|__pycache__\/|credentials|secrets?|id_(?:rsa|ed25519|dsa|ecdsa)|service[-_]?account|client[-_]?secret|[^/]*[._-](?:credentials|secrets?)[._-])|\.(?:jks|keystore|p8|p12|der|key|pfx|pem|env|sqlite|db|zip|png|jpe?g|gif|webp|woff2?|pdf|mp4|lock|map)$|package-lock\.json$|[\r\n]/i.test(
       path,
     ) && !root.ignores(path)
   );

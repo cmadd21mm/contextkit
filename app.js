@@ -2,6 +2,7 @@ import { $, save, copy, note } from "./ui.js";
 import { filterPath, pack, tokens, block } from "./core.js";
 import ignore from "ignore";
 let files = [];
+const statusFields = new Map();
 function add(path, body) {
   const content = block(path, body);
   files.push({ path, content, cost: tokens(content), checked: true });
@@ -10,6 +11,10 @@ function render() {
   $("preview").value = "";
   $("copy").disabled = $("save").disabled = true;
   note("");
+  $("count").textContent = "Check budget";
+  $("usage").value = 0;
+  $("included").textContent = "";
+  for (const field of statusFields.values()) field.textContent = "—";
   try {
     const limit = $("limit").valueAsNumber;
     const r = pack(files, limit, $("ignore").value);
@@ -22,6 +27,19 @@ function render() {
       r.skipped.length +
       " over budget" +
       (r.skipped.length ? " · " + r.skipped.slice(0, 4).join(", ") : "");
+    const packed = new Set(r.included);
+    const over = new Set(r.skipped);
+    for (const [f, field] of statusFields) {
+      const status = !f.checked
+        ? "Off"
+        : packed.has(f.path)
+          ? "Packed"
+          : over.has(f.path)
+            ? "Over budget"
+            : "Excluded";
+      field.textContent = status + " · " + f.cost.toLocaleString();
+      field.dataset.state = status;
+    }
     $("preview").value = r.text;
     $("copy").disabled = $("save").disabled = !r.text;
   } catch (e) {
@@ -34,6 +52,7 @@ function visible() {
   );
 }
 function list() {
+  statusFields.clear();
   $("list").replaceChildren();
   for (const f of visible()) {
     let row = document.createElement("label"),
@@ -45,7 +64,7 @@ function list() {
       f.checked = check.checked;
       render();
     };
-    n.textContent = f.cost.toLocaleString();
+    statusFields.set(f, n);
     row.append(check, f.path, n);
     $("list").append(row);
   }
@@ -108,7 +127,10 @@ $("files").onchange = async (e) => {
   }
 };
 $("choose").onclick = () => $("files").click();
-$("filter").oninput = list;
+$("filter").oninput = () => {
+  list();
+  render();
+};
 $("none").onclick = () => {
   files.forEach((f) => (f.checked = false));
   list();
