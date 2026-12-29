@@ -71,7 +71,9 @@
             ></textarea>
           </div>
           <div class="budget">
-            <div><b id="count"></b><small id="included"></small></div>
+            <div>
+              <b id="count"></b><small aria-live="polite" id="included"></small>
+            </div>
             <label
               >Token budget
               <input
@@ -86,6 +88,25 @@
           </div>
         </section>
       </div>
+      <div class="presets">
+        <button id="exportPreset">Save selection</button>
+        <button id="load">Load selection</button
+        ><input id="preset" hidden type="file" accept=".json" /><small
+          >JSON includes paths, exclusions and budget only</small
+        >
+      </div>
+      <details hidden id="audit">
+        <summary id="summary"></summary>
+        <div class="presets">
+          <input
+            type="search"
+            placeholder="Find a path or reason"
+            aria-label="Search skipped paths"
+            id="find"
+          /><button id="downloadReport">Save full report</button>
+        </div>
+        <pre id="report" tabindex="0"></pre>
+      </details>
       <p>
         Check the bundle for secrets before sharing. Files that exceed the
         remaining budget are skipped whole.

@@ -1,6 +1,6 @@
 import { $, save, copy, note } from "./ui.js";
-import { filterPath, pack, tokens, block } from "./core.js";
-import ignore from "ignore";
+import { scan, preset, pack, tokens, block } from "./core.js";
+
 let files = [];
 const statusFields = new Map();
 function add(path, body) {
@@ -96,43 +96,24 @@ $("files").onchange = async (e) => {
   $("root").textContent = entries[0].f.webkitRelativePath.split("/")[0];
   e.target.value = "";
   $("choose").disabled = true;
+  display([]);
+  $("load").disabled = true;
+  $("exportPreset").disabled = true;
   files = [];
   $("info").textContent = "Reading files…";
   $("filter").value = "";
   list();
   render();
   try {
-    const root = ignore().add(
-      (await entries
-        .find((x) => x.path === ".gitignore" && x.f.size < 100000)
-        ?.f.text()) || "",
-    );
-    let bytes = 0;
-    for (const { path, f } of entries) {
-      if (
-        files.length >= 500 ||
-        bytes + f.size > 5e6 ||
-        f.size > 250000 ||
-        !filterPath(path, root)
-      )
-        continue;
-      let text;
-      try {
-        text = new TextDecoder("utf-8", { fatal: true }).decode(
-          await f.arrayBuffer(),
-        );
-      } catch {
-        continue;
-      }
-      if (text.includes("\x00")) continue;
-      bytes += f.size;
-      add(path, text);
-    }
+    const report = await scan(entries, add);
+    display(report);
     $("info").textContent =
       files.length +
       " readable · " +
-      (entries.length - files.length) +
-      " skipped by type, root .gitignore, path or limits";
+      report.length +
+      " skipped · " +
+      entries.length +
+      " total";
     list();
     render();
   } catch (e) {
@@ -142,6 +123,8 @@ $("files").onchange = async (e) => {
     note(e.message);
   } finally {
     $("choose").disabled = false;
+    $("load").disabled = false;
+    $("exportPreset").disabled = false;
   }
 };
 $("choose").onclick = () => $("files").click();
@@ -167,3 +150,77 @@ add("src/clock.js", "export const hours = seconds => seconds / 3600");
 add("tests/clock.js", "assert.equal(hours(7200), 2)");
 list();
 render();
+
+let skipped = [];
+function display(report) {
+  skipped = report;
+  $("audit").hidden = !report.length;
+  $("summary").textContent = "Skipped paths (" + report.length + ")";
+  $("find").value = "";
+  searchReport();
+}
+function searchReport() {
+  const q = $("find").value.toLowerCase();
+  const matched = skipped.filter(({ path, reason }) =>
+    (path + " " + reason).toLowerCase().includes(q),
+  );
+  $("report").textContent =
+    matched
+      .slice(0, 200)
+      .map(({ path, reason }) => reason + "  ·  " + path)
+      .join("\n") +
+    (matched.length > 200
+      ? "\nShowing 200 of " +
+        matched.length +
+        ". Narrow your search or download all."
+      : "");
+}
+$("find").oninput = searchReport;
+$("downloadReport").onclick = () =>
+  save(JSON.stringify(skipped, null, 2), "skipped-paths.json");
+$("exportPreset").onclick = () => {
+  try {
+    const data = preset({
+      version: 1,
+      limit: $("limit").valueAsNumber,
+      extra: $("ignore").value,
+      selected: files.filter((f) => f.checked).map((f) => f.path),
+    });
+    save(JSON.stringify(data, null, 2), "context-preset.json");
+  } catch {
+    note("Check your budget and keep exclusions under 10,000 characters.");
+  }
+};
+$("load").onclick = () => $("preset").click();
+$("preset").onchange = async (e) => {
+  const file = e.target.files[0],
+    current = files;
+  e.target.value = "";
+  if (!file) return;
+  try {
+    if (file.size > 2e6) throw Error();
+    const data = preset(JSON.parse(await file.text()));
+    if (current !== files) return;
+    const wanted = new Set(data.selected);
+    const proposed = files.map((f) => ({ ...f, checked: wanted.has(f.path) }));
+    pack(proposed, data.limit, data.extra);
+    $("limit").value = data.limit;
+    $("ignore").value = data.extra;
+    for (const f of files) {
+      f.checked = wanted.delete(f.path);
+    }
+    list();
+    render();
+    note(
+      data.selected.length -
+        wanted.size +
+        " selected · " +
+        wanted.size +
+        " unavailable. Review the bundle before sharing.",
+    );
+  } catch {
+    note(
+      "Could not load this preset. Choose a valid ContextKit JSON file under 2 MB.",
+    );
+  }
+};

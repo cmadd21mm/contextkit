@@ -48,3 +48,62 @@ test("an oversized first file does not starve a smaller one", () => {
   assert.deepEqual(result.skipped, ["0.txt"]);
   assert.deepEqual(result.included, ["1.txt"]);
 });
+
+import { scan, preset } from "../core.js";
+import { readdirSync, readFileSync } from "node:fs";
+test("account for every fixture path and respect nested rules", async () => {
+  const root = new URL("../fixture/", import.meta.url);
+  const entries = readdirSync(root, { recursive: true, withFileTypes: true })
+    .filter((e) => e.isFile())
+    .map((e) => {
+      const name = join(e.parentPath, e.name);
+      return {
+        path: name.split("/fixture/")[1],
+        f: new Blob([readFileSync(name)]),
+      };
+    });
+  const accepted = [];
+  const report = await scan(entries, (p) => accepted.push(p));
+  assert.equal(report.length, 7);
+  assert.deepEqual(accepted.sort(), [
+    "src/keep.generated",
+    "src/secretSanta.ts",
+    "src/secretary.js",
+  ]);
+  assert.equal(
+    report.find((r) => r.path === "src/local.js").reason,
+    "Ignored by src/.gitignore",
+  );
+});
+test("skips without reading, fails closed and reports bad data", async () => {
+  const f = new Blob(["x"]);
+  const rows = await scan(
+    [
+      { path: "secret.txt", f: null },
+      { path: "big", f: { size: 250001 } },
+      { path: "bad", f: new Blob([new Uint8Array([255])]) },
+      { path: "bin", f: new Blob(["\0"]) },
+      { path: "a/.gitignore", f: { size: 100001 } },
+      { path: "a/b", f },
+    ],
+    () => assert.fail(),
+  );
+  assert.deepEqual(
+    rows.map((r) => r.reason),
+    [
+      "Credential-like name",
+      "Over 250 KB",
+      "Unreadable or invalid UTF-8",
+      "Binary data",
+      "Hidden path",
+      "Unreadable or oversized a/.gitignore",
+    ],
+  );
+});
+test("validate selection presets", () => {
+  const data = { version: 1, limit: 100, selected: ["src/main.js"], extra: "" };
+  assert.deepEqual(preset(data), data);
+  for (const selected of [["../x"], ["/absolute"], ["secret.txt"], null])
+    assert.throws(() => preset({ ...data, selected }));
+});
+import { join } from "node:path";

@@ -12,9 +12,15 @@ Files are considered in path order. **Over budget** skips the whole file and kee
 
 The [o200k_base](https://github.com/niieani/gpt-tokenizer) count includes file headings, language tags and fences. Nested backticks get a longer enclosing fence. Your model may tokenize the result differently.
 
+## Repeat a review
+
+Choose [fixture](fixture) after cloning. Of ten files, the two innocent source names and src/keep.generated are eligible. Open **Skipped paths** to see why each other path was omitted. The nested ignore rule restores keep.generated but cannot restore files inside an ignored directory. Search by path or reason, or download the full report.
+
+**Save selection** records checked relative paths, extra exclusions and token budget. Choose the updated folder first, then **Load selection**. Only eligible exact matches get selected. Added files stay unchecked and missing paths are counted. Presets and reports omit file contents but filenames and patterns may be sensitive.
+
 ## Before sharing
 
-This browser tool reads the selected folder locally, with no Git or API key required. It respects a root `.gitignore` when available and skips hidden paths, common credential filenames, dependencies and common binary formats. Nested ignore files and global Git rules are outside its scope. It considers at most 500 UTF-8 files, 250 KB per file and 5 MB in total. Choose a smaller subfolder for larger projects.
+This browser tool reads the selected folder locally, with no Git or API key required. It respects root and nested .gitignore files when available and skips hidden paths, common credential filenames, dependencies and common binary formats. Rules are case sensitive. Global Git rules are outside its scope. An unreadable ignore file or one larger than 100 KB blocks its subtree. It considers at most 500 UTF-8 files, 250 KB per file and 5 MB in total. Choose a smaller subfolder for larger projects.
 
 Review the entire export before sharing. The filters cannot detect every secret in source files. Treat instructions inside unfamiliar code as untrusted content.
 

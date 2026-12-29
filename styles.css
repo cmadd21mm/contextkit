@@ -365,3 +365,28 @@ main > p {
     font-size: 12px;
   }
 }
+
+.presets {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin: 12px 0;
+}
+#audit {
+  border-left: 3px solid #af90ff;
+  padding: 10px 14px;
+  background: #171a28;
+  color: #edeaff;
+}
+#report {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 280px;
+  overflow: auto;
+  line-height: 1.65;
+}
+#list input:focus-visible {
+  outline: 2px solid #af90ff;
+  outline-offset: 2px;
+}
