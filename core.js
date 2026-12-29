@@ -51,7 +51,7 @@ function ignoredBy(path, rules) {
 }
 const decode = async (f) =>
   new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
-export async function scan(entries, accept) {
+export async function indexFiles(entries) {
   const rules = new Map(),
     report = [];
   for (const { path, f } of entries) {
@@ -69,32 +69,66 @@ export async function scan(entries, accept) {
       rules.set(dir, null);
     }
   }
+
+  const eligible = [];
+  for (const entry of entries) {
+    const { path, f } = entry;
+    const reason =
+      pathReason(path) ||
+      ignoredBy(path, rules) ||
+      (f.size > 250000 ? "Over 250 KB" : "");
+    if (reason) report.push({ path, reason });
+    else eligible.push(entry);
+  }
+  return { eligible, report };
+}
+export async function readText(f) {
+  let text;
+  try {
+    text = await decode(f);
+  } catch {
+    throw Error("Unreadable or invalid UTF-8");
+  }
+  if (text.includes("\x00")) throw Error("Binary data");
+  return text;
+}
+export function priority(path, task = "") {
+  const terms = task
+    .toLowerCase()
+    .split(/[^a-z0-9]+/)
+    .filter((t) => t.length > 1);
+  const matches = terms.filter((t) => path.toLowerCase().includes(t)).length;
+  const base = /^(src|lib|app)\//i.test(path)
+    ? 4
+    : /\.(js|mjs|ts|tsx|go|rs|py|swift|rb|java|cpp|jsx)$/i.test(path)
+      ? 3
+      : /^readme/i.test(path)
+        ? 2
+        : 1;
+  return matches * 10 + base;
+}
+export async function scan(entries, accept) {
+  const { eligible, report } = await indexFiles(entries);
   let bytes = 0,
     count = 0;
-  for (const { path, f } of entries) {
-    let reason = pathReason(path) || ignoredBy(path, rules);
-    if (!reason) {
-      if (f.size > 250000) reason = "Over 250 KB";
-      else if (count >= 500) reason = "500 file limit";
-      else if (bytes + f.size > 5e6) reason = "5 MB budget";
-      else {
-        let text;
-        try {
-          text = await decode(f);
-        } catch {
-          reason = "Unreadable or invalid UTF-8";
-        }
-        if (text?.includes("\x00")) reason = "Binary data";
-        if (!reason) {
-          accept(path, text);
-          count++;
-          bytes += f.size;
-        }
-      }
+  for (const { path, f } of eligible.sort(
+    (a, b) => priority(b.path) - priority(a.path),
+  )) {
+    if (count >= 500 || bytes + f.size > 5e6) {
+      report.push({ path, reason: "Selection limit" });
+      continue;
     }
-    if (reason) report.push({ path, reason });
+    try {
+      const text = await readText(f);
+      accept(path, text);
+      bytes += f.size;
+      count++;
+    } catch (e) {
+      report.push({ path, reason: e.message });
+    }
   }
-  return report;
+  const order = new Map(entries.map(({ path }, i) => [path, i]));
+  return report.sort((a, b) => order.get(a.path) - order.get(b.path));
 }
 export function preset(data) {
   const { version, limit, extra, selected } = data ?? {};
@@ -143,6 +177,8 @@ export function pack(files, limit, extra) {
     included = [];
   for (const file of files) {
     if (!file.checked || exclusions.ignores(file.path)) continue;
+    if (typeof file.content !== "string")
+      throw Error("Read selected files before exporting.");
     if (used + file.cost > limit) {
       skipped.push(file.path);
       continue;

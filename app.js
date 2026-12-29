@@ -1,7 +1,31 @@
 import { $, save, copy, note } from "./ui.js";
-import { scan, preset, pack, tokens, block } from "./core.js";
+import {
+  indexFiles,
+  readText,
+  priority,
+  preset,
+  pack,
+  tokens,
+  block,
+} from "./core.js";
 
-let files = [];
+import { publicTree } from "./github.js";
+let files = [],
+  busy = false,
+  ranked = false;
+const ordered = () =>
+  ranked
+    ? files
+        .slice()
+        .sort(
+          (a, b) =>
+            priority(b.path, $("task").value) -
+              priority(a.path, $("task").value) ||
+            (a.cost ?? 0) - (b.cost ?? 0),
+        )
+    : files;
+const folded = new Set();
+
 const statusFields = new Map();
 function add(path, body) {
   const content = block(path, body);
@@ -32,7 +56,8 @@ function render() {
   for (const field of statusFields.values()) field.textContent = "—";
   try {
     const limit = $("limit").valueAsNumber;
-    const r = pack(files, limit, $("ignore").value);
+    if (busy) return;
+    const r = pack(ordered(), limit, $("ignore").value);
     $("count").textContent = r.used.toLocaleString() + " tokens";
     $("usage").max = limit;
     $("usage").value = r.used;
@@ -52,7 +77,8 @@ function render() {
           : over.has(f.path)
             ? "Over budget"
             : "Excluded";
-      field.textContent = status + " · " + f.cost.toLocaleString();
+      field.textContent =
+        status + " · " + (f.cost?.toLocaleString() ?? "unread");
       field.dataset.state = status;
     }
     $("preview").value = r.text;
@@ -69,62 +95,215 @@ function visible() {
     f.path.toLowerCase().includes($("filter").value.toLowerCase()),
   );
 }
-function list() {
-  statusFields.clear();
-  $("list").replaceChildren();
-  for (const f of visible()) {
-    let row = document.createElement("label"),
-      check = document.createElement("input"),
-      n = document.createElement("small");
-    check.type = "checkbox";
-    check.checked = f.checked;
-    check.onchange = () => {
-      f.checked = check.checked;
-      render();
-    };
-    statusFields.set(f, n);
-    row.append(check, f.path, n);
-    $("list").append(row);
+
+function lock(value) {
+  busy = value;
+  for (const id of [
+    "choose",
+    "openGit",
+    "load",
+    "exportPreset",
+    "suggest",
+    "all",
+    "none",
+    "filter",
+    "task",
+    "preset",
+    "files",
+    "list",
+  ])
+    $(id).inert = value;
+  if (value) {
+    $("preview").value = "";
+    $("copy").disabled = $("save").disabled = true;
   }
 }
-$("files").onchange = async (e) => {
-  let entries = Array.from(e.target.files, (f) => ({
-    path: f.webkitRelativePath.split("/").slice(1).join("/"),
-    f,
-  })).sort((a, b) => a.path.localeCompare(b.path));
-  if (!entries.length) return;
-  $("root").textContent = entries[0].f.webkitRelativePath.split("/")[0];
-  e.target.value = "";
-  $("choose").disabled = true;
-  display([]);
-  $("load").disabled = true;
-  $("exportPreset").disabled = true;
-  files = [];
-  $("info").textContent = "Reading files…";
-  $("filter").value = "";
+function list() {
+  const scroll = $("list").scrollTop;
+  statusFields.clear();
+  $("list").replaceChildren();
+  const groups = new Map();
+  for (const f of visible()) {
+    const dir = f.path.includes("/")
+      ? f.path.slice(0, f.path.lastIndexOf("/"))
+      : "";
+    if (!groups.has(dir)) groups.set(dir, []);
+    groups.get(dir).push(f);
+  }
+  let displayed = 0;
+  for (const [dir, group] of groups) {
+    let parent = $("list");
+    if (dir) {
+      const wrap = document.createElement("details"),
+        top = document.createElement("summary");
+      wrap.open = !folded.has(dir);
+      top.textContent = dir + "/ · " + group.length;
+      const toggle = document.createElement("button");
+      toggle.textContent = group.every((f) => f.checked)
+        ? "Clear folder"
+        : "Select folder";
+      toggle.onclick = (e) => {
+        e.preventDefault();
+        setGroup(group, !group.every((f) => f.checked));
+      };
+      top.append(toggle);
+      wrap.append(top);
+      parent.append(wrap);
+      parent = wrap;
+      wrap.ontoggle = () => {
+        if (wrap.isConnected) {
+          if (wrap.open) folded.delete(dir);
+          else folded.add(dir);
+        }
+      };
+    }
+    for (const f of group) {
+      if (displayed++ >= 1500) break;
+      const row = document.createElement("label"),
+        check = document.createElement("input"),
+        field = document.createElement("small");
+      check.type = "checkbox";
+      check.checked = f.checked;
+      check.setAttribute("aria-label", f.path);
+      check.onchange = () => setGroup([f], check.checked, f.path);
+      statusFields.set(f, field);
+      row.append(check, f.path.split("/").at(-1), field);
+      parent.append(row);
+    }
+    if (displayed >= 1500) {
+      $("list").append("Showing 1,500 paths. Search to narrow the list.");
+      break;
+    }
+  }
+  $("list").scrollTop = scroll;
+}
+async function setGroup(group, on, focus, replace = false) {
+  if (busy) return;
+  lock(true);
+  let skippedCount = 0,
+    failed = 0;
+  try {
+    if (replace) files.forEach((f) => (f.checked = false));
+    let n = 0,
+      bytes = 0;
+    for (const f of files)
+      if (f.checked) {
+        n++;
+        bytes += f.f?.size ?? 0;
+      }
+    for (const f of group) {
+      if (!on) {
+        f.checked = false;
+        continue;
+      }
+      if (f.checked) continue;
+      if (n >= 500 || bytes + (f.f?.size ?? 0) > 5e6) {
+        skippedCount++;
+        continue;
+      }
+      if (f.content === undefined) {
+        $("info").textContent = "Reading " + f.path;
+        try {
+          const content = block(f.path, await readText(f.f));
+          f.content = content;
+          f.cost = tokens(content);
+        } catch (e) {
+          failed++;
+          if (!skipped.some((x) => x.path === f.path))
+            skipped.push({ path: f.path, reason: e.message });
+          continue;
+        }
+        skipped = skipped.filter((r) => r.path !== f.path);
+      }
+      f.checked = true;
+      n++;
+      bytes += f.f?.size ?? 0;
+    }
+    for (const f of files)
+      if (!f.checked && f.f) {
+        delete f.content;
+        delete f.cost;
+      }
+  } finally {
+    lock(false);
+  }
+  display(skipped);
+  const unread = files.filter((f) => !f.checked).length;
+  $("info").textContent =
+    files.filter((f) => f.checked).length +
+    " selected · " +
+    unread +
+    " off · " +
+    files.length +
+    " eligible paths";
   list();
   render();
+  if (focus)
+    for (const [f, field] of statusFields)
+      if (f.path === focus) field.parentElement.querySelector("input").focus();
+  if (skippedCount || failed)
+    note(
+      skippedCount +
+        " beyond selection limits · " +
+        failed +
+        " unreadable. Clear files or select a narrower folder.",
+    );
+}
+async function openTree(entries, label, remote) {
+  if (busy) return;
+  lock(true);
+  $("info").textContent = "Indexing paths…";
   try {
-    const report = await scan(entries, add);
+    const { eligible, report } = await indexFiles(entries);
+    files = eligible
+      .sort((a, b) => a.path.localeCompare(b.path))
+      .map((e) => ({ ...e, checked: false }));
+    $("root").textContent = label;
+    folded.clear();
+    $("filter").value = "";
+    $("task").value = "";
+    ranked = false;
     display(report);
-    $("info").textContent =
-      files.length +
-      " readable · " +
-      report.length +
-      " skipped · " +
-      entries.length +
-      " total";
-    list();
-    render();
+    lock(false);
+    if (
+      !remote &&
+      files.length <= 500 &&
+      files.reduce((a, b) => a + b.f.size, 0) <= 5e6
+    )
+      await setGroup(files, true);
+    else {
+      $("info").textContent =
+        files.length + " eligible paths · choose files or use Suggest";
+      list();
+      render();
+    }
   } catch (e) {
-    files = [];
-    list();
+    lock(false);
     render();
     note(e.message);
-  } finally {
-    $("choose").disabled = false;
-    $("load").disabled = false;
-    $("exportPreset").disabled = false;
+  }
+}
+$("files").onchange = (e) => {
+  const entries = Array.from(e.target.files, (f) => ({
+    path: f.webkitRelativePath.split("/").slice(1).join("/"),
+    f,
+  }));
+  e.target.value = "";
+  if (entries.length)
+    openTree(entries, entries[0].f.webkitRelativePath.split("/")[0], false);
+};
+$("openGit").onclick = async () => {
+  if (busy) return;
+  lock(true);
+  note("Reading public revision…");
+  try {
+    const { entries, label } = await publicTree($("url").value);
+    lock(false);
+    await openTree(entries, label, true);
+  } catch (e) {
+    lock(false);
+    render();
+    note(e.message);
   }
 };
 $("choose").onclick = () => $("files").click();
@@ -132,15 +311,17 @@ $("filter").oninput = () => {
   list();
   render();
 };
-$("none").onclick = () => {
-  files.forEach((f) => (f.checked = false));
-  list();
-  render();
+$("none").onclick = () => setGroup(files, false);
+$("all").onclick = () => setGroup(visible(), true);
+$("suggest").onclick = () => {
+  ranked = true;
+  const paths = new Set(visible());
+  const order = ordered().filter((f) => paths.has(f));
+  const relevant = order.filter((f) => priority(f.path, $("task").value) >= 10);
+  setGroup(relevant.length ? relevant : order.slice(0, 40), true, null, true);
 };
-$("all").onclick = () => {
-  visible().forEach((f) => (f.checked = true));
-  list();
-  render();
+$("task").oninput = () => {
+  if (ranked) render();
 };
 $("limit").oninput = $("ignore").oninput = render;
 $("copy").onclick = () => copy($("preview").value);
@@ -202,15 +383,17 @@ $("preset").onchange = async (e) => {
     const data = preset(JSON.parse(await file.text()));
     if (current !== files) return;
     const wanted = new Set(data.selected);
-    const proposed = files.map((f) => ({ ...f, checked: wanted.has(f.path) }));
-    pack(proposed, data.limit, data.extra);
+    pack([], data.limit, data.extra);
     $("limit").value = data.limit;
     $("ignore").value = data.extra;
-    for (const f of files) {
-      f.checked = wanted.delete(f.path);
-    }
-    list();
-    render();
+    ranked = false;
+    await setGroup(
+      files.filter((f) => wanted.has(f.path)),
+      true,
+      null,
+      true,
+    );
+    for (const f of files) if (f.checked) wanted.delete(f.path);
     note(
       data.selected.length -
         wanted.size +

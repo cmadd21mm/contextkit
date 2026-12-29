@@ -390,3 +390,41 @@ main > p {
   outline: 2px solid #af90ff;
   outline-offset: 2px;
 }
+
+#remote {
+  padding: 12px 0 18px;
+}
+#remote summary,
+#list summary {
+  cursor: pointer;
+  color: #ccbbff;
+}
+#url {
+  flex: 1 1 260px;
+}
+.task {
+  display: flex;
+  gap: 6px;
+  margin: 12px 0 5px;
+}
+.task input {
+  width: 100%;
+}
+#list summary {
+  padding: 6px 0;
+  overflow-wrap: anywhere;
+  font-family: var(--code);
+  font-size: 12px;
+}
+#list summary button {
+  padding: 4px 6px;
+  margin-left: 8px;
+  color: var(--focus);
+  font-size: 11px;
+}
+#list details label {
+  padding-left: 12px;
+}
+#info {
+  overflow-wrap: anywhere;
+}

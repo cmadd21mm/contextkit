@@ -107,3 +107,61 @@ test("validate selection presets", () => {
     assert.throws(() => preset({ ...data, selected }));
 });
 import { join } from "node:path";
+
+import { indexFiles, priority } from "../core.js";
+test("all paths remain available when docs outnumber the initial read limit", async () => {
+  let reads = 0;
+  const f = {
+    size: 1,
+    arrayBuffer() {
+      reads++;
+      return new Uint8Array([65]);
+    },
+  };
+  const list = Array.from({ length: 500 }, (_, i) => ({
+    path: "docs/" + i + ".md",
+    f,
+  }));
+  list.push({ path: "src/main.ts", f });
+  assert.equal((await indexFiles(list)).eligible.length, 501);
+  assert.equal(reads, 0);
+  const selected = [];
+  await scan(list, (p) => selected.push(p));
+  assert.equal(selected[0], "src/main.ts");
+  assert.ok(
+    priority("tests/payments.ts", "payments") >
+      priority("src/index.ts", "payments"),
+  );
+});
+
+import { repository, publicTree } from "../github.js";
+test("remote names are restricted to public GitHub URLs and content is lazy", async () => {
+  for (const url of [
+    "https://example.com/a/b",
+    "https://github.com/org/repo/tree/main",
+    "https://key@github.com/org/repo",
+  ])
+    assert.throws(() => repository(url));
+  let calls = 0;
+  const tree = await publicTree(
+    "https://github.com/example/demo",
+    async (url, opts) => {
+      assert.equal(opts.credentials, "omit");
+      calls++;
+      return calls === 1
+        ? Response.json({ sha: "a".repeat(40) })
+        : calls === 2
+          ? Response.json({
+              tree: [
+                { type: "blob", path: "src/x.js", size: 1 },
+                { type: "blob", mode: "120000", path: "link" },
+              ],
+            })
+          : new Response("x");
+    },
+  );
+  assert.equal(tree.entries.length, 1);
+  assert.equal(calls, 2);
+  assert.equal(await readText(tree.entries[0].f), "x");
+});
+import { readText } from "../core.js";

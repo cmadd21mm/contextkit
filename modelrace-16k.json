@@ -1,0 +1,40 @@
+{
+  "tokens": 12065,
+  "included": [
+    "bench.js",
+    "benchmark.js",
+    "core.js",
+    "race.js",
+    "recording/serve.py",
+    "tests/benchmark.test.js",
+    "tests/cli.test.js",
+    "tests/race.test.js",
+    "README.md",
+    "LICENSE",
+    "example.json",
+    "package.json",
+    "recording/README.md",
+    "recording/endpoints.json",
+    "recording/trials.json",
+    "report.css"
+  ],
+  "overBudget": [],
+  "skipped": [
+    {
+      "path": ".gitignore",
+      "reason": "Hidden path"
+    },
+    {
+      "path": "demo.gif",
+      "reason": "Unsupported format"
+    },
+    {
+      "path": "preview.png",
+      "reason": "Unsupported format"
+    },
+    {
+      "path": "social.png",
+      "reason": "Unsupported format"
+    }
+  ]
+}

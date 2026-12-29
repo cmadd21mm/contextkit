@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta
       http-equiv="Content-Security-Policy"
-      content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'"
+      content="default-src 'none'; script-src 'unsafe-inline' blob:; style-src 'unsafe-inline'; img-src data: blob:; worker-src blob:; connect-src https://api.github.com https://raw.githubusercontent.com; base-uri 'none'; form-action 'none'"
     />
     <title>ContextKit · Repository workspace</title>
     <style>
@@ -32,9 +32,36 @@
         <button id="choose">+ Choose folder</button
         ><input type="file" webkitdirectory multiple hidden id="files" />
       </header>
+      <details id="remote">
+        <summary>Open a public GitHub repository</summary>
+        <div class="presets">
+          <input
+            id="url"
+            type="url"
+            aria-label="Public repository URL"
+            value="https://github.com/cmadd21mm/modelrace"
+          /><button id="openGit">Read file tree</button>
+        </div>
+        <small
+          >Fetches the tree, ignore rules and selected files from GitHub at one
+          revision. No keys or uploads. To stay offline choose a folder.</small
+        >
+      </details>
       <div class="ide">
         <aside>
           <h2>Explorer</h2>
+          <div class="task">
+            <input
+              id="task"
+              maxlength="120"
+              aria-label="Task keywords"
+              placeholder="Path keywords, e.g. benchmark"
+            /><button id="suggest">Suggest</button>
+          </div>
+          <small
+            >Suggest replaces the selection using path matches, or up to 40
+            source and test files first.</small
+          >
           <input
             aria-label="Filter paths"
             id="filter"
