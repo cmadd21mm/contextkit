@@ -6,7 +6,7 @@
 
 The sample folder uses 64 tokens. Set the budget to 40. The README fits, but the next file needs 23 tokens and only 20 remain. Uncheck `README.md` to fit `src/clock.js` instead.
 
-![File list, per-file token counts and Markdown preview](preview.png)
+![ContextKit file tree, line-numbered bundle and token meter](preview.png)
 
 Files are considered in path order. **Over budget** skips the whole file and keeps looking for smaller ones. **Excluded** means an extra ignore rule matched. Search only hides rows. To select just one directory, choose **Clear**, search its path and choose **Select visible**.
 

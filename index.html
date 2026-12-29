@@ -15,82 +15,82 @@
   <body>
     <main>
       <header>
-        <b
-          ><svg viewBox="0 0 24 24" aria-hidden="true">
+        <h1>
+          <svg
+            aria-hidden="true"
+            width="36"
+            height="34"
+            viewBox="0 0 36 34"
+            fill="currentColor"
+          >
             <path
-              d="M7 5L2 12L7 19M17 5L22 12L17 19M14 3L10 21"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              stroke-linejoin="round"
-              fill="none"
+              d="M1 10 18 2l17 8-17 8zM1 16l4-2 13 6 13-6 4 2-17 8zm0 6 4-2 13 6 13-6 4 2-17 8z"
             /></svg
-          >ContextKit</b
-        ><small>o200k_base · local files</small>
+          >ContextKit
+        </h1>
+        <span id="root">Sample repository</span>
+        <button id="choose">+ Choose folder</button
+        ><input type="file" webkitdirectory multiple hidden id="files" />
       </header>
-      <h1>Build a Markdown bundle</h1>
-      <div class="row bar">
-        <div>
-          <button id="choose">Choose folder</button
-          ><input type="file" webkitdirectory multiple hidden id="files" />
-        </div>
-        <span id="root">Sample repository</span
-        ><label
-          >Token budget<input
-            id="limit"
-            min="1"
-            max="500000"
-            type="number"
-            value="16000"
-        /></label>
-      </div>
-      <div class="grid">
-        <section>
-          <div class="row">
-            <h2>Source files</h2>
-            <button id="all" class="soft">Select visible</button
-            ><button id="none" class="soft">Clear</button>
-          </div>
+      <div class="ide">
+        <aside>
+          <h2>Explorer</h2>
           <input
             aria-label="Filter paths"
-            type="search"
             id="filter"
-            placeholder="Search paths…"
+            type="search"
+            placeholder="Filter paths…"
           />
-          <div id="list" class="scroll"></div>
-          <label
-            >Extra exclusions · gitignore syntax<textarea
-              id="ignore"
-              class="mono"
-              placeholder="tests/&#10;*.lock"
-            ></textarea></label
-          ><small id="info"></small>
-        </section>
-        <section>
-          <div class="row">
-            <h2>Markdown bundle</h2>
-            <button id="save">Save .md</button>
+          <div class="tools">
+            <button id="all">Select visible</button
+            ><button id="none">Clear</button>
           </div>
-          <div class="big" id="count"></div>
-          <progress id="usage"></progress><small id="included"></small>
-          <textarea
-            readonly
-            id="preview"
-            class="mono"
-            aria-label="Bundle preview"
-          ></textarea>
-          <div class="row">
-            <small>o200k_base · Includes Markdown formatting</small
-            ><button class="soft" id="copy">Copy bundle</button>
+          <div id="list"></div>
+          <label class="exclusions"
+            >Extra exclusions<textarea
+              id="ignore"
+              placeholder="tests/&#10;*.lock"
+            ></textarea>
+          </label>
+          <small>One gitignore pattern per line</small><small id="info"></small>
+        </aside>
+        <section>
+          <div class="tabs">
+            <h2><span aria-hidden="true">M↓</span> context.md</h2>
+            <button id="copy">Copy bundle</button
+            ><button id="save">Save .md</button>
+          </div>
+          <div class="editor">
+            <pre id="lines" aria-hidden="true"></pre>
+            <textarea
+              wrap="off"
+              spellcheck="false"
+              readonly
+              id="preview"
+              aria-label="Markdown bundle preview"
+            ></textarea>
+          </div>
+          <div class="budget">
+            <div><b id="count"></b><small id="included"></small></div>
+            <label
+              >Token budget
+              <input
+                id="limit"
+                min="1"
+                max="500000"
+                type="number"
+                value="16000"
+            /></label>
+            <progress id="usage" aria-label="Tokens used"></progress
+            ><small>o200k_base · Includes Markdown formatting</small>
           </div>
         </section>
       </div>
-      <p class="hint">
-        Review before sharing. Common credential paths are skipped, but files
-        can contain secrets. Oversized files are skipped whole in path order.
+      <p>
+        Check the bundle for secrets before sharing. Files that exceed the
+        remaining budget are skipped whole.
       </p>
-
-      <p id="notice" role="status"></p>
+      <p role="status" id="notice"></p>
       <footer>
         Local processing · No uploads or analytics.
         <a

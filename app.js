@@ -7,7 +7,22 @@ function add(path, body) {
   const content = block(path, body);
   files.push({ path, content, cost: tokens(content), checked: true });
 }
+let lineCount = 0;
+function updateGutter() {
+  const preview = $("preview");
+  // Only draw visible line numbers, even for multi-megabyte bundles.
+  const height = parseFloat(getComputedStyle(preview).lineHeight);
+  const start = Math.floor(preview.scrollTop / height);
+  const visible = Math.ceil(preview.clientHeight / height) + 1;
+  $("lines").textContent = Array.from({ length: visible }, (_, i) =>
+    start + i < lineCount ? String(start + i + 1) : " ",
+  ).join("\n");
+  $("lines").scrollTop = preview.scrollTop % height;
+}
+$("preview").onscroll = updateGutter;
+new ResizeObserver(updateGutter).observe($("preview"));
 function render() {
+  lineCount = 0;
   $("preview").value = "";
   $("copy").disabled = $("save").disabled = true;
   note("");
@@ -41,9 +56,12 @@ function render() {
       field.dataset.state = status;
     }
     $("preview").value = r.text;
+    lineCount = r.text ? r.text.split("\n").length : 0;
     $("copy").disabled = $("save").disabled = !r.text;
   } catch (e) {
     note(e.message);
+  } finally {
+    updateGutter();
   }
 }
 function visible() {
